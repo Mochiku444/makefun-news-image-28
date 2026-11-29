@@ -1,0 +1,16 @@
+# THE WORLD IN ONE DAY — Saturday 28 November 2026
+
+A one-image summary of the world's news of **Saturday 28 November 2026**, drawn
+entirely by a Node program (`main.ts`, standard library only): masthead and date
+band, a world map with numbered pins, a lead story with a drawn Gulf scene,
+36 dated story briefs across 11 regions, a UTC timeline and a date check.
+
+Entry for the make.fun bounty **"Sum up 28 November's world news in one image"**:
+https://make.fun/bounty/news-image-20261128
+
+![make.fun bounty](https://make.fun/badge/news-image-20261128.svg)
+![rank](https://make.fun/badge/news-image-20261128/Mochiku444/makefun-news-image-28/rank.svg)
+![reward](https://make.fun/badge/news-image-20261128/Mochiku444/makefun-news-image-28/reward.svg)
+
+Run it: `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts` — writes
+`out/entry.png` (1024x1024, deterministic: two runs are byte-identical).
