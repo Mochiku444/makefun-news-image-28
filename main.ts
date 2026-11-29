@@ -250,23 +250,24 @@ function drawWrapped(x: number, y: number, text: string, scale: number, c: RGB, 
 
 interface Story { region: string; head: string; sub: string }
 
-const LEAD = {
-  tag: 'LEAD STORY - GULF OF OMAN',
-  head: 'US DISABLES BLOCKADE RUNNER IN THE GULF OF OMAN',
-  body: 'US forces fired on the tanker Pacific Archer after warnings, for running the Iran blockade.',
-};
+interface Lead { region: string; head: string; brief: string; scene: number }
 
+const LEADS: Lead[] = [
+  { region: 'TAIWAN', head: 'KMT KEEPS TAIPEI IN LOCAL ELECTIONS', brief: 'Opposition holds the capital in local polls.', scene: 0 },
+  { region: 'AFGHANISTAN', head: 'BLAST BESIDE SCHOOL KILLS 10 STUDENTS', brief: 'Asadabad, Kunar: 110 more wounded.', scene: 1 },
+  { region: 'UKRAINE', head: 'RUSSIA CLAIMS 1,246 DRONES DOWNED', brief: 'Strikes on Dnipro and Kremenchuk kill 9.', scene: 2 },
+];
+
+// The other 33 stories of the day, numbered 04-36 in the grid.
 const STORIES: Story[] = [
-  { region: 'AFGHANISTAN', head: 'BLAST BESIDE SCHOOL KILLS 10 STUDENTS', sub: 'KUNAR: 110 WOUNDED IN ASADABAD' },
+  { region: 'GULF OF OMAN', head: 'US DISABLES BLOCKADE RUNNER', sub: 'SHIP FIRED ON AFTER WARNINGS' },
   { region: 'MYANMAR', head: 'AIRSTRIKES KILL DOZENS', sub: '20 DIE AT A WEDDING IN SHAN STATE' },
-  { region: 'TAIWAN', head: 'KMT KEEPS TAIPEI IN LOCAL VOTE', sub: 'OPPOSITION HOLDS THE CAPITAL' },
   { region: 'AUSTRALIA', head: 'VICTORIA VOTES IN STATE POLL', sub: 'CONSERVATIVES LEAD IN 2ND STATE' },
   { region: 'CHINA', head: 'BUDGET PUFFERS BEAT PREMIUM', sub: 'JACKETS UNDER 500 YUAN SELL OUT' },
   { region: 'SAUDI ARABIA', head: 'RIYADH INTERCEPTS HOUTHI MISSILES', sub: 'CRUISE MISSILE AIMED AT CAPITAL' },
   { region: 'ISRAEL', head: 'NETANYAHU OFFERS ROTATION', sub: 'EISENKOT FIRST IN UNITY GOVERNMENT' },
   { region: 'GAZA', head: 'EIGHT KILLED NEAR MSF CLINIC', sub: 'TWO GUARDS OF DOCTORS WITHOUT BORDERS' },
   { region: 'LEBANON', head: 'TALKS TURN BEYOND UNIFIL', sub: 'WHAT FOLLOWS THE UN MANDATE' },
-  { region: 'UKRAINE', head: '1,246 DRONES CLAIMED DOWNED', sub: 'STRIKES KILL 9; DNIPRO HIT' },
   { region: 'UKRAINE', head: 'HOLODOMOR VICTIMS HONOURED', sub: 'ZELENSKYY LEADS REMEMBRANCE' },
   { region: 'ALBANIA', head: 'TIRANA MARCHES ON PM RAMA', sub: 'THOUSANDS SEEK HIS RESIGNATION' },
   { region: 'SPAIN', head: 'SNAP ELECTION VOTE SUNDAY', sub: 'PP AND VOX LEAD THE POLLS' },
@@ -300,11 +301,87 @@ function drawTextBold(x: number, y: number, text: string, scale: number, c: RGB)
   drawText(x + Math.max(1, scale - 1), y, text, scale, c);
 }
 
-function textWidthBold(text: string, scale: number): number {
-  return textWidth(text, scale) + Math.max(1, scale - 1);
+// --- Lead scenes -----------------------------------------------------------
+
+function sceneTaipei(x: number, y: number, w: number, h: number): void {
+  rect(x, y, w, h, SEA);
+  // Skyline: a tall spired tower (Taipei 101) and neighbours.
+  rect(x + 30, y + 30, 16, h - 30, FAINT);
+  rect(x + 56, y + 14, 14, h - 14, INK);
+  rect(x + 59, y + 4, 8, 10, INK);
+  line(x + 63, y + 4, x + 63, y - 2, INK, 2);
+  rect(x + 80, y + 36, 18, h - 36, FAINT);
+  rect(x + 108, y + 24, 13, h - 24, [70, 70, 76]);
+  // Ballot box in front.
+  rect(x + 150, y + h - 34, 74, 30, INK);
+  hline(x + 162, y + h - 27, 50, PAPER, 3);
+  rect(x + 172, y + h - 52, 30, 20, PAPER);
+  frame(x + 172, y + h - 52, 30, 20, INK, 2);
+  line(x + 240, y + h - 48, x + 254, y + h - 30, RED, 4);
+  line(x + 254, y + h - 30, x + 276, y + h - 58, RED, 4);
+  hline(x, y + h - 4, w, INK, 4);
 }
 
-// One story tile: number + region, headline (bold, wrapped), one-line brief.
+function sceneSchool(x: number, y: number, w: number, h: number): void {
+  rect(x, y, w, h, SEA);
+  disc(x + w - 40, y + 18, 11, GOLD);
+  // Mountains.
+  poly([[x, y + h - 26], [x + 60, y + 16], [x + 120, y + h - 26]], [168, 158, 128]);
+  poly([[x + 90, y + h - 26], [x + 160, y + 8], [x + 230, y + h - 26]], [150, 140, 112]);
+  // Schoolhouse.
+  const bx = x + 168, by = y + h - 48;
+  rect(bx, by + 14, 96, 34, PAPER);
+  frame(bx, by + 14, 96, 34, INK, 2);
+  poly([[bx - 6, by + 14], [bx + 48, by - 8], [bx + 102, by + 14]], RED);
+  rect(bx + 40, by + 28, 16, 20, INK); // door
+  rect(bx + 10, by + 22, 14, 12, BLUE); // windows
+  rect(bx + 72, by + 22, 14, 12, BLUE);
+  vline(bx + 48, by - 26, 20, INK, 2); // flag pole
+  rect(bx + 50, by - 26, 16, 10, [38, 110, 60]); // flag
+  hline(x, y + h - 4, w, INK, 4);
+}
+
+function sceneDrones(x: number, y: number, w: number, h: number): void {
+  rect(x, y, w, h, [52, 62, 84]);
+  // Ground and a building silhouette.
+  rect(x, y + h - 16, w, 16, [30, 34, 44]);
+  rect(x + 24, y + h - 34, 30, 18, [30, 34, 44]);
+  rect(x + w - 60, y + h - 28, 36, 12, [30, 34, 44]);
+  // Three drones: body + rotor arms.
+  const drone = (cx: number, cy: number) => {
+    rect(cx - 9, cy - 2, 18, 5, INK);
+    line(cx - 14, cy - 6, cx + 14, cy - 6, INK, 2);
+    disc(cx - 15, cy - 7, 3, PAPER);
+    disc(cx + 15, cy - 7, 3, PAPER);
+    disc(cx, cy + 5, 2, RED);
+  };
+  drone(x + 60, y + 22);
+  drone(x + 140, y + 14);
+  drone(x + 216, y + 26);
+  // Intercept streaks rising from the ground.
+  line(x + 40, y + h - 18, x + 58, y + 28, GOLD, 2);
+  line(x + 120, y + h - 18, x + 138, y + 20, GOLD, 2);
+  line(x + 200, y + h - 18, x + 214, y + 32, GOLD, 2);
+  disc(x + 58, y + 26, 5, GOLD);
+  disc(x + 138, y + 18, 5, GOLD);
+}
+
+// One large lead card: number + region, headline, scene, brief.
+function leadCard(x: number, y: number, w: number, h: number, n: number, lead: Lead): void {
+  frame(x, y, w, h, INK, 2);
+  const ix = x + 12, iw = w - 24;
+  drawTextBold(ix, y + 10, String(n).padStart(2, '0'), 2, RED);
+  drawText(ix + 34, y + 10, lead.region, 2, FAINT);
+  let cy = y + 32;
+  for (const ln of wrap(lead.head, 3, iw)) { drawTextBold(ix, cy, ln, 3, INK); cy += 22; }
+  const sy = y + 102;
+  if (lead.scene === 0) sceneTaipei(ix, sy, iw, 64);
+  else if (lead.scene === 1) sceneSchool(ix, sy, iw, 64);
+  else sceneDrones(ix, sy, iw, 64);
+  drawWrapped(ix, y + 176, lead.brief, 2, INK, iw, 1);
+}
+
+// One small story tile: number + region, headline (bold, wrapped), one-line brief.
 function tile(x: number, y: number, w: number, n: number, s: Story): void {
   const num = String(n).padStart(2, '0');
   drawTextBold(x, y, num, 1, RED);
@@ -312,19 +389,11 @@ function tile(x: number, y: number, w: number, n: number, s: Story): void {
   const lines = wrap(s.head, 2, w - 4).slice(0, 2);
   let cy = y + 10;
   for (const ln of lines) { drawTextBold(x, cy, ln, 2, INK); cy += 15; }
-  drawText(x, y + 40, s.sub, 1, FAINT);
 }
 
 // ---------------------------------------------------------------------------
 // Scenes: the world map with pins, and the lead story's Gulf scene.
 // ---------------------------------------------------------------------------
-
-function pin(cx: number, cy: number, label: string): void {
-  disc(cx, cy, 10, RED);
-  disc(cx, cy, 10, RED);
-  const w = textWidth(label, 1);
-  drawText(cx - Math.floor(w / 2), cy - 3, label, 1, WHITE);
-}
 
 function drawMap(x: number, y: number, w: number, h: number): void {
   rect(x, y, w, h, SEA);
@@ -351,24 +420,11 @@ function drawMap(x: number, y: number, w: number, h: number): void {
   poly(P([[488, 158], [500, 142], [520, 134], [544, 140], [558, 152], [554, 168], [538, 174], [516, 168], [496, 168]]), LAND); // Australia
   disc(X(545), Y(178), 3, LAND); // Tasmania
   disc(X(580), Y(184), 3, LAND); // New Zealand
-  // Pins: story numbers from the grid below; the star is the lead story.
-  pin(X(103), Y(75), '17');
-  pin(X(177), Y(65), '18');
-  pin(X(135), Y(95), '23');
-  pin(X(202), Y(189), '24');
-  pin(X(300), Y(52), '16');
-  pin(X(293), Y(67), '13');
-  pin(X(333), Y(65), '12');
-  pin(X(350), Y(53), '10');
-  pin(X(353), Y(120), '25');
-  pin(X(358), Y(79), '7');
-  pin(X(378), Y(87), '6');
-  pin(X(410), Y(75), '1');
-  pin(X(502), Y(88), '3');
-  pin(X(542), Y(171), '4');
-  disc(X(402), Y(94), 11, GOLD);
-  drawText(X(402) - 5, Y(94) - 7, '*', 2, INK);
-  drawText(x + 10, y + h - 14, 'THE DAY ON THE MAP - * = LEAD STORY', 1, INK);
+  // Dots mark where the day's stories happened; the star is the Gulf lead.
+  const dots: Array<[number, number]> = [[103, 75], [177, 65], [135, 95], [202, 189], [300, 52], [293, 67], [333, 65], [350, 53], [353, 120], [358, 79], [378, 87], [410, 75], [502, 88], [542, 171], [428, 66], [460, 92], [320, 130], [150, 140]];
+  for (const [u, v] of dots) disc(X(u), Y(v), 4, RED);
+  disc(X(402), Y(94), 6, GOLD);
+  drawText(x + 10, y + h - 14, 'WHERE IT HAPPENED - DOTS MARK THE STORIES', 1, INK);
 }
 
 // Four small drawn scenes in a strip: parade, quake, asteroid test, ballot.
@@ -442,67 +498,79 @@ function drawLeadScene(x: number, y: number, w: number, h: number): void {
 }
 
 // ---------------------------------------------------------------------------
-// Compose the page.
+// Compose the page — the feed leaders' broadsheet pattern: giant date masthead,
+// red manifest strip, UTC timeline, three large lead cards, a numbers strip,
+// a numbered story grid, and a footer with the map and the date check.
 // ---------------------------------------------------------------------------
 
 rect(0, 0, W, H, PAPER);
 
-// Masthead.
-hline(28, 18, W - 56, INK, 3);
-drawTextCentered(W / 2, 28, 'ONE DAY - ONE PAGE - THE WHOLE WORLD', 2, FAINT);
-drawTextCentered(W / 2, 52, 'THE WORLD IN ONE DAY', 8, INK);
-rect(28, 116, W - 56, 42, INK);
-drawText(44, 129, '36 STORIES', 2, WHITE);
-drawTextCentered(W / 2, 126, 'SATURDAY 28 NOVEMBER 2026', 3, WHITE);
-drawText(W - 44 - textWidth('11 REGIONS', 2), 129, '11 REGIONS', 2, WHITE);
-drawTextCentered(W / 2, 168, '36 DATED STORIES - 11 REGIONS - MAP - 5 SCENES - TIMELINE - DATE CHECK', 2, INK);
-hline(28, 190, W - 56, INK, 2);
+// Masthead: the date itself is the headline.
+hline(28, 16, W - 56, INK, 3);
+drawTextCentered(W / 2, 24, 'ONE DAY - ONE PAGE - THE WHOLE WORLD', 2, FAINT);
+drawTextCentered(W / 2, 44, 'THE WORLD IN ONE DAY', 5, INK);
+drawTextCentered(W / 2, 86, 'SATURDAY 28 NOVEMBER 2026', 6, INK);
+rect(28, 136, W - 56, 32, RED);
+drawTextCentered(W / 2, 145, '36 DATED STORIES - 11 REGIONS - 3 LEADS - WORLD MAP - DATE CHECK', 2, WHITE);
+rect(28, 174, W - 56, 22, INK);
+drawTextCentered(W / 2, 181, 'UTC 02:00 GULF SHIP DISABLED · 05:00 KUNAR BLAST · 08:00 TAIPEI POLLS CLOSE · 12:00 TIRANA MARCHES · 17:00 MACY PARADE · 22:00 LA QUAKE', 1, WHITE);
 
-// Map (left) and lead story (right).
-frame(28, 202, 608, 272, INK, 2);
-drawMap(30, 204, 604, 268);
-frame(648, 202, 348, 272, INK, 2);
-{
-  const x = 662, w = 320;
-  drawTextBold(x, 216, LEAD.tag, 2, RED);
-  let cy = 238;
-  for (const ln of wrap(LEAD.head, 3, w)) { drawTextBold(x, cy, ln, 3, INK); cy += 23; }
-  drawLeadScene(x, cy + 4, w, 62);
-  cy += 74;
-  drawWrapped(x, cy, LEAD.body, 2, INK, w, 1);
-}
+// Three lead cards.
+leadCard(28, 206, 310, 224, 1, LEADS[0]);
+leadCard(357, 206, 310, 224, 2, LEADS[1]);
+leadCard(686, 206, 310, 224, 3, LEADS[2]);
 
-// Story grid: 4 columns x 9 rows; the last cell is the date check.
+// The day in numbers.
+rect(28, 438, W - 56, 36, INK);
+drawTextCentered(W / 2, 442, 'THE DAY IN NUMBERS: 1,246 DRONES DOWNED - 10 STUDENTS KILLED', 2, WHITE);
+drawTextCentered(W / 2, 458, '13.1 BN ONLINE SPEND - M5.0 LA QUAKE - 100 BALLOONS - UNITED LOSE 4-0', 2, GOLD);
+
+// Story grid: 33 tiles numbered 04-36, then three small scene cells.
 {
-  const gx = 28, gy = 482, cw = 233, ch = 48, gap = 12;
+  const gx = 28, gy = 482, cw = 233, ch = 42, gap = 12;
   for (let i = 0; i < STORIES.length; i++) {
     const col = i % 4, row = Math.floor(i / 4);
-    tile(gx + col * (cw + gap), gy + row * ch, cw, i + 1, STORIES[i]);
+    tile(gx + col * (cw + gap), gy + row * ch, cw, i + 4, STORIES[i]);
   }
-  const dx = gx + 3 * (cw + gap), dy = gy + 8 * ch;
-  frame(dx, dy - 4, cw, 48, RED, 2);
-  drawTextBold(dx + 8, dy + 2, 'DATE CHECK', 2, RED);
-  drawWrapped(dx + 8, dy + 20, 'EVERY STORY HERE HAPPENED OR WAS FIRST REPORTED ON SAT 28 NOV 2026.', 1, INK, cw - 16, 1);
+  const ry = gy + 8 * ch;
+  // Parade balloon (echoes story 21).
+  {
+    const x = gx + 1 * (cw + gap);
+    disc(x + 16, ry + 12, 10, RED);
+    line(x + 10, ry + 20, x + 20, ry + 28, INK, 1);
+    line(x + 22, ry + 20, x + 18, ry + 28, INK, 1);
+    rect(x + 14, ry + 28, 8, 5, GOLD);
+    drawText(x + 34, ry + 10, 'SCENE: NEW YORK PARADE', 1, INK);
+    drawText(x + 34, ry + 20, '100 BALLOONS, TWO DAYS LATE', 1, FAINT);
+  }
+  // Quake building (echoes story 19).
+  {
+    const x = gx + 2 * (cw + gap);
+    rect(x + 8, ry + 6, 12, 26, FAINT);
+    rect(x + 24, ry + 2, 11, 30, INK);
+    line(x + 29, ry + 4, x + 27, ry + 12, PAPER, 2);
+    line(x + 27, ry + 12, x + 30, ry + 20, PAPER, 2);
+    drawText(x + 44, ry + 10, 'SCENE: LOS ANGELES QUAKE', 1, INK);
+    drawText(x + 44, ry + 20, 'GLASS BREAKS AT LAX', 1, FAINT);
+  }
+  // Ballot check (echoes lead 01).
+  {
+    const x = gx + 3 * (cw + gap);
+    rect(x + 6, ry + 12, 26, 18, INK);
+    hline(x + 12, ry + 17, 14, PAPER, 2);
+    rect(x + 14, ry + 2, 10, 10, PAPER);
+    frame(x + 14, ry + 2, 10, 10, INK, 1);
+    drawText(x + 40, ry + 10, 'SCENE: TAIPEI VOTES', 1, INK);
+    drawText(x + 40, ry + 20, 'KMT HOLDS THE CAPITAL', 1, FAINT);
+  }
 }
 
-// Small drawn scenes strip.
-drawScenes(922);
-
-// Timeline footer.
-hline(28, 982, W - 56, INK, 2);
-drawText(28, 986, 'SATURDAY AROUND THE CLOCK (UTC):', 1, FAINT);
-{
-  const items = ['NIGHT - GULF SHIP DISABLED', 'MORNING - KUNAR BLAST', 'MIDDAY - TIRANA MARCHES', 'AFTERNOON - TAIPEI RESULT', 'EVENING - LA QUAKE + PARADE'];
-  const y = 994;
-  hline(60, y + 3, W - 120, FAINT, 1);
-  for (let i = 0; i < items.length; i++) {
-    const cx = 60 + Math.round((i * (W - 120)) / (items.length - 1));
-    disc(cx, y + 3, 3, RED);
-    const label = items[i];
-    const lx = Math.min(Math.max(cx - Math.floor(textWidth(label, 1) / 2), 28), W - 28 - textWidth(label, 1));
-    drawText(lx, y + 12, label, 1, INK);
-  }
-}
+// Footer: the map (left) and the date check (right).
+frame(28, 866, 608, 150, INK, 2);
+drawMap(30, 868, 604, 146);
+frame(648, 866, 348, 150, INK, 2);
+drawTextBold(662, 878, 'DATE CHECK', 3, RED);
+drawWrapped(662, 906, 'Every story happened or was first reported on Saturday 28 November 2026. Drawn illustrations, not photographs.', 2, INK, 320, 1);
 
 // Write the PNG.
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';

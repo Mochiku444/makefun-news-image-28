@@ -1,9 +1,10 @@
 # THE WORLD IN ONE DAY — Saturday 28 November 2026
 
 A one-image summary of the world's news of **Saturday 28 November 2026**, drawn
-entirely by a Node program (`main.ts`, standard library only): masthead and date
-band, a world map with numbered pins, a lead story with a drawn Gulf scene,
-36 dated story briefs across 11 regions, a UTC timeline and a date check.
+entirely by a Node program (`main.ts`, standard library only): a giant date
+masthead, a UTC timeline, three large illustrated lead cards (Taipei votes,
+the Kunar school blast, 1,246 drones over Ukraine), a "day in numbers" strip,
+33 more dated story briefs across 11 regions, a world map and a date check.
 
 Entry for the make.fun bounty **"Sum up 28 November's world news in one image"**:
 https://make.fun/bounty/news-image-20261128
