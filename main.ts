@@ -67,7 +67,10 @@ function encodePNG(w: number, h: number, rgb: Uint8Array): Buffer {
 
 const W = 1024;
 const H = 1024;
-const px = new Uint8Array(W * H * 3);
+const SS = 2; // supersample factor: everything renders at 2x, then averages down
+const DW = W * SS;
+const DH = H * SS;
+const px = new Uint8Array(DW * DH * 3);
 
 type RGB = [number, number, number];
 const PAPER: RGB = [246, 242, 233];
@@ -80,14 +83,18 @@ const LAND: RGB = [222, 214, 188];
 const GOLD: RGB = [176, 132, 40];
 const WHITE: RGB = [255, 255, 255];
 
+// set() works in device (supersampled) coordinates; every other primitive
+// takes logical 1024-space coordinates and scales them up.
 function set(x: number, y: number, c: RGB): void {
-  if (x < 0 || y < 0 || x >= W || y >= H) return;
-  const i = (y * W + x) * 3;
+  if (x < 0 || y < 0 || x >= DW || y >= DH) return;
+  const i = (y * DW + x) * 3;
   px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2];
 }
 
 function rect(x: number, y: number, w: number, h: number, c: RGB): void {
-  for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) set(xx, yy, c);
+  const x0 = Math.round(x * SS), y0 = Math.round(y * SS);
+  const x1 = Math.round((x + w) * SS), y1 = Math.round((y + h) * SS);
+  for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) set(xx, yy, c);
 }
 
 function hline(x: number, y: number, w: number, c: RGB, t = 1): void { rect(x, y, w, t, c); }
@@ -99,102 +106,130 @@ function frame(x: number, y: number, w: number, h: number, c: RGB, t = 1): void 
 }
 
 function disc(cx: number, cy: number, r: number, c: RGB): void {
-  for (let yy = cy - r; yy <= cy + r; yy++) {
-    const dx = Math.floor(Math.sqrt(Math.max(0, r * r - (yy - cy) * (yy - cy))));
-    hline(cx - dx, yy, dx * 2 + 1, c);
+  const dcx = cx * SS, dcy = cy * SS, dr = r * SS;
+  for (let yy = Math.floor(dcy - dr); yy <= Math.ceil(dcy + dr); yy++) {
+    const dy = yy - dcy;
+    const dx = Math.sqrt(Math.max(0, dr * dr - dy * dy));
+    for (let xx = Math.round(dcx - dx); xx < Math.round(dcx + dx); xx++) set(xx, yy, c);
   }
 }
 
 function line(x0: number, y0: number, x1: number, y1: number, c: RGB, t = 1): void {
-  const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+  const ax = x0 * SS, ay = y0 * SS, bx = x1 * SS, by = y1 * SS;
+  const steps = Math.max(Math.abs(bx - ax), Math.abs(by - ay), 1);
+  const ts = Math.max(1, Math.round(t * SS));
+  const off = Math.floor(ts / 2);
   for (let i = 0; i <= steps; i++) {
-    const x = Math.round(x0 + ((x1 - x0) * i) / steps);
-    const y = Math.round(y0 + ((y1 - y0) * i) / steps);
-    rect(x - Math.floor(t / 2), y - Math.floor(t / 2), t, t, c);
+    const x = Math.round(ax + ((bx - ax) * i) / steps);
+    const y = Math.round(ay + ((by - ay) * i) / steps);
+    for (let yy = y - off; yy < y - off + ts; yy++) for (let xx = x - off; xx < x - off + ts; xx++) set(xx, yy, c);
   }
 }
 
-// Filled polygon via scanline.
+// Filled polygon via scanline (device space).
 function poly(pts: Array<[number, number]>, c: RGB): void {
+  const dp: Array<[number, number]> = pts.map(([x, y]) => [x * SS, y * SS]);
   let minY = Infinity, maxY = -Infinity;
-  for (const [, y] of pts) { minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  for (const [, y] of dp) { minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
   for (let y = Math.floor(minY); y <= Math.ceil(maxY); y++) {
     const xs: number[] = [];
-    for (let i = 0; i < pts.length; i++) {
-      const [x0, y0] = pts[i];
-      const [x1, y1] = pts[(i + 1) % pts.length];
+    for (let i = 0; i < dp.length; i++) {
+      const [x0, y0] = dp[i];
+      const [x1, y1] = dp[(i + 1) % dp.length];
       if ((y0 <= y && y1 > y) || (y1 <= y && y0 > y)) xs.push(x0 + ((y - y0) / (y1 - y0)) * (x1 - x0));
     }
     xs.sort((a, b) => a - b);
-    for (let i = 0; i + 1 < xs.length; i += 2) hline(Math.round(xs[i]), y, Math.max(1, Math.round(xs[i + 1] - xs[i])), c);
+    for (let i = 0; i + 1 < xs.length; i += 2) {
+      for (let xx = Math.round(xs[i]); xx < Math.round(xs[i + 1]); xx++) set(xx, y, c);
+    }
   }
 }
 
-// ---------------------------------------------------------------------------
-// Hand-drawn 5x7 font (row-major, '#' = ink). Uppercase, digits, punctuation.
-// ---------------------------------------------------------------------------
-
-const FONT: Record<string, string[]> = {
-  A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
-  B: ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
-  C: ['.####', '#....', '#....', '#....', '#....', '#....', '.####'],
-  D: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
-  E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
-  F: ['#####', '#....', '#....', '####.', '#....', '#....', '#....'],
-  G: ['.####', '#....', '#....', '#.###', '#...#', '#...#', '.###.'],
-  H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
-  I: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '#####'],
-  J: ['..###', '...#.', '...#.', '...#.', '...#.', '#..#.', '.##..'],
-  K: ['#...#', '#..#.', '#.#..', '##...', '#.#..', '#..#.', '#...#'],
-  L: ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
-  M: ['#...#', '##.##', '#.#.#', '#.#.#', '#...#', '#...#', '#...#'],
-  N: ['#...#', '#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#'],
-  O: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
-  P: ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
-  Q: ['.###.', '#...#', '#...#', '#...#', '#.#.#', '#..#.', '.##.#'],
-  R: ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
-  S: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
-  T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
-  U: ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
-  V: ['#...#', '#...#', '#...#', '#...#', '#...#', '.#.#.', '..#..'],
-  W: ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '##.##', '#...#'],
-  X: ['#...#', '.#.#.', '..#..', '..#..', '..#..', '.#.#.', '#...#'],
-  Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
-  Z: ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####'],
-  '0': ['.###.', '#..##', '#.#.#', '##..#', '#...#', '#...#', '.###.'],
-  '1': ['..#..', '.##..', '..#..', '..#..', '..#..', '..#..', '#####'],
-  '2': ['.###.', '#...#', '....#', '..##.', '.#...', '#....', '#####'],
-  '3': ['.###.', '#...#', '....#', '..##.', '....#', '#...#', '.###.'],
-  '4': ['...#.', '..##.', '.#.#.', '#..#.', '#####', '...#.', '...#.'],
-  '5': ['#####', '#....', '####.', '....#', '....#', '#...#', '.###.'],
-  '6': ['.###.', '#....', '#....', '####.', '#...#', '#...#', '.###.'],
-  '7': ['#####', '....#', '...#.', '..#..', '..#..', '..#..', '..#..'],
-  '8': ['.###.', '#...#', '#...#', '.###.', '#...#', '#...#', '.###.'],
-  '9': ['.###.', '#...#', '#...#', '.####', '....#', '....#', '.###.'],
-  '.': ['.....', '.....', '.....', '.....', '.....', '.##..', '.##..'],
-  ',': ['.....', '.....', '.....', '.....', '.##..', '.##..', '.#...'],
-  ':': ['.....', '.##..', '.##..', '.....', '.##..', '.##..', '.....'],
-  ';': ['.....', '.##..', '.##..', '.....', '.##..', '.##..', '.#...'],
-  '!': ['..#..', '..#..', '..#..', '..#..', '..#..', '.....', '..#..'],
-  '?': ['.###.', '#...#', '....#', '..##.', '..#..', '.....', '..#..'],
-  "'": ['..#..', '..#..', '.#...', '.....', '.....', '.....', '.....'],
-  '"': ['.#.#.', '.#.#.', '.....', '.....', '.....', '.....', '.....'],
-  '-': ['.....', '.....', '.....', '#####', '.....', '.....', '.....'],
-  '/': ['....#', '....#', '...#.', '..#..', '.#...', '#....', '#....'],
-  '%': ['##..#', '##.#.', '....#', '...#.', '..#..', '.#...', '#.##.'],
-  '(': ['...#.', '..#..', '.#...', '.#...', '.#...', '..#..', '...#.'],
-  ')': ['.#...', '..#..', '...#.', '...#.', '...#.', '..#..', '.#...'],
-  '&': ['.##..', '#..#.', '#.#..', '.#...', '#.#.#', '#..#.', '.##.#'],
-  '+': ['.....', '..#..', '..#..', '#####', '..#..', '..#..', '.....'],
-  '=': ['.....', '.....', '#####', '.....', '#####', '.....', '.....'],
-  '*': ['.....', '#.#.#', '.###.', '#####', '.###.', '#.#.#', '.....'],
-  ' ': ['.....', '.....', '.....', '.....', '.....', '.....', '.....'],
-};
-
-function glyph(ch: string): string[] {
-  const up = ch.toUpperCase();
-  return FONT[up] ?? FONT[' '];
+// Average the supersampled buffer down to the final 1024x1024 image.
+function downsample(): Uint8Array {
+  const out = new Uint8Array(W * H * 3);
+  const n = SS * SS;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      let r = 0, g = 0, b = 0;
+      for (let sy = 0; sy < SS; sy++) {
+        for (let sx = 0; sx < SS; sx++) {
+          const i = ((y * SS + sy) * DW + (x * SS + sx)) * 3;
+          r += px[i]; g += px[i + 1]; b += px[i + 2];
+        }
+      }
+      const o = (y * W + x) * 3;
+      out[o] = Math.round(r / n); out[o + 1] = Math.round(g / n); out[o + 2] = Math.round(b / n);
+    }
+  }
+  return out;
 }
+
+// ---------------------------------------------------------------------------
+// Smooth stroke font: every glyph is a set of polylines on a 10x14 grid
+// (caps occupy y 2..12), drawn with the line primitive and supersampled, so
+// text stays clean and easy on the eyes at every size. Advance is 6 units of
+// scale per character, exactly like the layout metrics expect.
+// ---------------------------------------------------------------------------
+
+type Pt = [number, number];
+const STROKES: Record<string, Pt[][]> = {
+  A: [[[0, 12], [5, 2], [10, 12]], [[2, 8.6], [8, 8.6]]],
+  B: [[[0, 2], [0, 12]], [[0, 2], [6, 2], [8.6, 3.6], [8.2, 5.8], [6, 7], [0, 7]], [[0, 7], [6.4, 7], [8.8, 9.2], [6.6, 12], [0, 12]]],
+  C: [[[9.2, 4.2], [6.6, 2.2], [3.4, 2.2], [1, 4.8], [1, 9.2], [3.4, 11.8], [6.6, 11.8], [9.2, 9.8]]],
+  D: [[[0, 2], [0, 12]], [[0, 2], [5.8, 2], [9, 4.8], [9, 9.2], [5.8, 12], [0, 12]]],
+  E: [[[9, 2], [0, 2], [0, 12], [9, 12]], [[0, 7], [6.8, 7]]],
+  F: [[[9, 2], [0, 2], [0, 12]], [[0, 7], [6.8, 7]]],
+  G: [[[9.2, 4.2], [6.6, 2.2], [3.4, 2.2], [1, 4.8], [1, 9.2], [3.4, 11.8], [6.6, 11.8], [9.2, 10.6], [9.2, 8], [6.2, 8]]],
+  H: [[[0, 2], [0, 12]], [[10, 2], [10, 12]], [[0, 7], [10, 7]]],
+  I: [[[5, 2], [5, 12]], [[2, 2], [8, 2]], [[2, 12], [8, 12]]],
+  J: [[[9, 2], [9, 9.6], [7.2, 11.8], [4, 11.8], [1.8, 10.2]]],
+  K: [[[0, 2], [0, 12]], [[9.2, 2], [1.2, 7.6]], [[3.4, 6.2], [9.4, 12]]],
+  L: [[[0, 2], [0, 12], [9, 12]]],
+  M: [[[0, 12], [0, 2], [5, 8.4], [10, 2], [10, 12]]],
+  N: [[[0, 12], [0, 2], [10, 12], [10, 2]]],
+  O: [[[3.2, 2], [6.8, 2], [9.6, 4.6], [9.6, 9.4], [6.8, 12], [3.2, 12], [0.4, 9.4], [0.4, 4.6], [3.2, 2]]],
+  P: [[[0, 12], [0, 2], [6.8, 2], [9.2, 4.2], [6.8, 7], [0, 7]]],
+  Q: [[[3.2, 2], [6.8, 2], [9.6, 4.6], [9.6, 9.4], [6.8, 12], [3.2, 12], [0.4, 9.4], [0.4, 4.6], [3.2, 2]], [[6.2, 9.2], [10, 13]]],
+  R: [[[0, 12], [0, 2], [6.8, 2], [9.2, 4.2], [6.8, 7], [0, 7]], [[5, 7], [9.4, 12]]],
+  S: [[[9, 4], [6.4, 2.1], [3.4, 2.3], [1.2, 4.4], [2.8, 6.6], [7.2, 7.6], [8.8, 9.6], [6.8, 11.7], [3.2, 11.9], [1, 10.4]]],
+  T: [[[0, 2], [10, 2]], [[5, 2], [5, 12]]],
+  U: [[[0, 2], [0, 9.2], [2.4, 11.8], [7.6, 11.8], [10, 9.2], [10, 2]]],
+  V: [[[0, 2], [5, 12], [10, 2]]],
+  W: [[[0, 2], [2.2, 12], [5, 5.4], [7.8, 12], [10, 2]]],
+  X: [[[0, 2], [10, 12]], [[10, 2], [0, 12]]],
+  Y: [[[0, 2], [5, 7], [10, 2]], [[5, 7], [5, 12]]],
+  Z: [[[0, 2], [10, 2], [0, 12], [10, 12]]],
+  '0': [[[3.4, 2], [6.6, 2], [8.8, 4.8], [8.8, 9.2], [6.6, 12], [3.4, 12], [1.2, 9.2], [1.2, 4.8], [3.4, 2]]],
+  '1': [[[3, 4.4], [6.2, 2], [6.2, 12]], [[2.4, 12], [9.6, 12]]],
+  '2': [[[1.4, 4.2], [3.8, 2.1], [6.8, 2.1], [8.8, 4], [7.8, 6.8], [1.2, 12], [9.4, 12]]],
+  '3': [[[1.4, 3.6], [4, 2.1], [6.8, 2.1], [8.6, 4], [6.4, 6.6], [8.6, 8.6], [6.8, 11.7], [3.6, 11.9], [1.2, 10.4]]],
+  '4': [[[7, 12], [7, 2], [1.2, 9.2], [10, 9.2]]],
+  '5': [[[9, 2], [2.2, 2], [2.2, 6.4], [6.4, 6], [8.8, 8.4], [7.4, 11.5], [3.6, 11.9], [1.2, 10.4]]],
+  '6': [[[8.4, 3.6], [5.8, 2.1], [3, 3.4], [1.2, 6.6], [1.6, 9.8], [4, 11.8], [6.8, 11.7], [8.8, 9.8], [7.4, 7.2], [4.6, 6.8], [1.8, 8.6]]],
+  '7': [[[1, 2], [9.4, 2], [4.2, 12]]],
+  '8': [[[3.4, 2.1], [6.6, 2.1], [8.4, 4.4], [6.6, 6.9], [3.4, 6.9], [1.6, 4.4], [3.4, 2.1]], [[3, 6.9], [7, 6.9], [9, 9.4], [7, 12], [3, 12], [1, 9.4], [3, 6.9]]],
+  '9': [[[1.6, 10.4], [4.2, 11.9], [7, 10.6], [8.8, 7.4], [8.4, 4.2], [6, 2.2], [3.2, 2.3], [1.2, 4.2], [2.6, 6.8], [5.4, 7.2], [8.2, 5.4]]],
+  '.': [[[5, 11.2], [5, 12]]],
+  ',': [[[5.4, 9.8], [4.6, 12.4]]],
+  ':': [[[5, 4], [5, 5.2]], [[5, 9.4], [5, 10.6]]],
+  ';': [[[5, 4], [5, 5.2]], [[5.4, 9.4], [4.6, 12]]],
+  '!': [[[5, 2], [5, 9]], [[5, 11.2], [5, 12]]],
+  '?': [[[1.6, 4], [4, 2.1], [6.8, 2.1], [8.6, 4], [6.2, 6.8], [5, 8.6], [5, 10]], [[5, 11.4], [5, 12]]],
+  "'": [[[5.4, 2], [4.6, 4.6]]],
+  '"': [[[3.4, 2], [2.8, 4.6]], [[7, 2], [6.4, 4.6]]],
+  '-': [[[2, 7], [8, 7]]],
+  '/': [[[8.4, 12], [1.6, 2]]],
+  '%': [[[8.6, 2], [1.4, 12]], [[2.6, 2.2], [4, 3.4], [2.6, 4.6], [1.2, 3.4], [2.6, 2.2]], [[7.4, 9.4], [8.8, 10.6], [7.4, 11.8], [6, 10.6], [7.4, 9.4]]],
+  '(': [[[7.4, 2], [4.4, 4.8], [4.4, 9.2], [7.4, 12]]],
+  ')': [[[2.6, 2], [5.6, 4.8], [5.6, 9.2], [2.6, 12]]],
+  '&': [[[9, 11.4], [6, 8.6], [3, 6.2], [1.6, 4], [2.8, 2.2], [5, 2.6], [4.6, 5], [8.8, 9.6], [9.2, 11.8], [6.4, 12], [2.6, 10.6], [2, 8.6], [3.4, 6.4]]],
+  '+': [[[5, 3.4], [5, 10.6]], [[1.6, 7], [8.4, 7]]],
+  '=': [[[1.6, 4.8], [8.4, 4.8]], [[1.6, 9.2], [8.4, 9.2]]],
+  '*': [[[5, 3], [5, 11]], [[2, 4.8], [8, 9.2]], [[8, 4.8], [2, 9.2]]],
+  '·': [[[5, 6.6], [5, 7.4]]],
+  ' ': [],
+};
 
 // Width of a string at a scale: 5 px per glyph + 1 px tracking, last glyph 5.
 function textWidth(text: string, scale: number): number {
@@ -202,13 +237,15 @@ function textWidth(text: string, scale: number): number {
   return text.length * 6 * scale - scale;
 }
 
-function drawText(x: number, y: number, text: string, scale: number, c: RGB): number {
+function drawText(x: number, y: number, text: string, scale: number, c: RGB, bold = false): number {
+  const u = scale / 2;
+  const t = Math.max(1, scale * (bold ? 0.8 : 0.5));
   let cx = x;
-  for (const ch of text) {
-    const g = glyph(ch);
-    for (let row = 0; row < 7; row++) {
-      for (let col = 0; col < 5; col++) {
-        if (g[row][col] === '#') rect(cx + col * scale, y + row * scale, scale, scale, c);
+  for (const ch of text.toUpperCase()) {
+    const glyph = STROKES[ch] ?? STROKES[' '];
+    for (const pl of glyph) {
+      for (let i = 0; i + 1 < pl.length; i++) {
+        line(cx + pl[i][0] * u, y + pl[i][1] * u, cx + pl[i + 1][0] * u, y + pl[i + 1][1] * u, c, t);
       }
     }
     cx += 6 * scale;
@@ -216,8 +253,8 @@ function drawText(x: number, y: number, text: string, scale: number, c: RGB): nu
   return cx - scale;
 }
 
-function drawTextCentered(cx: number, y: number, text: string, scale: number, c: RGB): void {
-  drawText(Math.round(cx - textWidth(text, scale) / 2), y, text, scale, c);
+function drawTextCentered(cx: number, y: number, text: string, scale: number, c: RGB, bold = false): void {
+  drawText(Math.round(cx - textWidth(text, scale) / 2), y, text, scale, c, bold);
 }
 
 // Word-wrap into lines that fit maxWidth at the given scale.
@@ -297,8 +334,7 @@ const STORIES: Story[] = [
 
 // Bold = draw twice, shifted one pixel.
 function drawTextBold(x: number, y: number, text: string, scale: number, c: RGB): void {
-  drawText(x, y, text, scale, c);
-  drawText(x + Math.max(1, scale - 1), y, text, scale, c);
+  drawText(x, y, text, scale, c, true);
 }
 
 // --- Lead scenes -----------------------------------------------------------
@@ -508,10 +544,10 @@ rect(0, 0, W, H, PAPER);
 // Masthead: the date itself is the headline.
 hline(28, 16, W - 56, INK, 3);
 drawTextCentered(W / 2, 24, 'ONE DAY - ONE PAGE - THE WHOLE WORLD', 2, FAINT);
-drawTextCentered(W / 2, 44, 'THE WORLD IN ONE DAY', 5, INK);
-drawTextCentered(W / 2, 86, 'SATURDAY 28 NOVEMBER 2026', 6, INK);
+drawTextCentered(W / 2, 44, 'THE WORLD IN ONE DAY', 5, INK, true);
+drawTextCentered(W / 2, 86, 'SATURDAY 28 NOVEMBER 2026', 6, INK, true);
 rect(28, 136, W - 56, 32, RED);
-drawTextCentered(W / 2, 145, '36 DATED STORIES - 11 REGIONS - 3 LEADS - WORLD MAP - DATE CHECK', 2, WHITE);
+drawTextCentered(W / 2, 145, '36 DATED STORIES - 11 REGIONS - 3 LEADS - WORLD MAP - DATE CHECK', 2, WHITE, true);
 rect(28, 174, W - 56, 22, INK);
 drawTextCentered(W / 2, 181, 'UTC 02:00 GULF SHIP DISABLED · 05:00 KUNAR BLAST · 08:00 TAIPEI POLLS CLOSE · 12:00 TIRANA MARCHES · 17:00 MACY PARADE · 22:00 LA QUAKE', 1, WHITE);
 
@@ -522,8 +558,8 @@ leadCard(686, 206, 310, 224, 3, LEADS[2]);
 
 // The day in numbers.
 rect(28, 438, W - 56, 36, INK);
-drawTextCentered(W / 2, 442, 'THE DAY IN NUMBERS: 1,246 DRONES DOWNED - 10 STUDENTS KILLED', 2, WHITE);
-drawTextCentered(W / 2, 458, '13.1 BN ONLINE SPEND - M5.0 LA QUAKE - 100 BALLOONS - UNITED LOSE 4-0', 2, GOLD);
+drawTextCentered(W / 2, 442, 'THE DAY IN NUMBERS: 1,246 DRONES DOWNED - 10 STUDENTS KILLED', 2, WHITE, true);
+drawTextCentered(W / 2, 458, '13.1 BN ONLINE SPEND - M5.0 LA QUAKE - 100 BALLOONS - UNITED LOSE 4-0', 2, GOLD, true);
 
 // Story grid: 33 tiles numbered 04-36, then three small scene cells.
 {
@@ -575,4 +611,4 @@ drawWrapped(662, 906, 'Every story happened or was first reported on Saturday 28
 // Write the PNG.
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, 'entry.png'), encodePNG(W, H, px));
+writeFileSync(join(outDir, 'entry.png'), encodePNG(W, H, downsample()));
