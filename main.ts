@@ -253,7 +253,7 @@ interface Story { region: string; head: string; sub: string }
 const LEAD = {
   tag: 'LEAD STORY - GULF OF OMAN',
   head: 'US DISABLES BLOCKADE RUNNER IN THE GULF OF OMAN',
-  body: 'US forces fired on the Palau-flagged tanker Pacific Archer after warnings: it tried to run the Iran blockade.',
+  body: 'US forces fired on the tanker Pacific Archer after warnings, for running the Iran blockade.',
 };
 
 const STORIES: Story[] = [
@@ -310,9 +310,9 @@ function tile(x: number, y: number, w: number, n: number, s: Story): void {
   drawTextBold(x, y, num, 1, RED);
   drawText(x + 16, y, s.region, 1, FAINT);
   const lines = wrap(s.head, 2, w - 4).slice(0, 2);
-  let cy = y + 11;
-  for (const ln of lines) { drawTextBold(x, cy, ln, 2, INK); cy += 16; }
-  drawText(x, y + 43, s.sub, 1, FAINT);
+  let cy = y + 10;
+  for (const ln of lines) { drawTextBold(x, cy, ln, 2, INK); cy += 15; }
+  drawText(x, y + 40, s.sub, 1, FAINT);
 }
 
 // ---------------------------------------------------------------------------
@@ -332,40 +332,98 @@ function drawMap(x: number, y: number, w: number, h: number): void {
   const X = (u: number) => Math.round(px0 + (u / 600) * pw);
   const Y = (v: number) => Math.round(py0 + (v / 240) * ph);
   const P = (pts: Array<[number, number]>): Array<[number, number]> => pts.map(([u, v]) => [X(u), Y(v)]);
-  poly(P([[20, 18], [95, 8], [150, 16], [168, 42], [150, 72], [128, 96], [92, 104], [52, 84], [18, 52]]), LAND); // N America
-  poly(P([[128, 128], [168, 122], [182, 158], [168, 208], [140, 224], [122, 168]]), LAND); // S America
-  poly(P([[252, 16], [312, 10], [338, 34], [318, 62], [272, 66], [248, 42]]), LAND); // Europe
-  poly(P([[258, 84], [322, 78], [352, 108], [344, 168], [312, 196], [272, 178], [252, 124]]), LAND); // Africa
-  poly(P([[342, 14], [470, 6], [556, 26], [572, 66], [528, 104], [452, 116], [392, 92], [352, 52]]), LAND); // Asia
-  poly(P([[470, 128], [512, 124], [522, 142], [478, 146]]), LAND); // SE Asia
-  poly(P([[486, 168], [556, 160], [574, 186], [540, 206], [492, 196], [478, 182]]), LAND); // Australia
-  disc(X(560), Y(52), 5, LAND); // Japan
-  disc(X(505), Y(158), 4, LAND); // Indonesia
+  // Continents in lon/lat space (u: -180..180 -> 0..600, v: 90..-90 -> 0..240).
+  poly(P([[8, 36], [30, 26], [66, 24], [104, 30], [128, 40], [150, 38], [158, 52], [146, 54], [168, 58], [184, 64], [178, 80], [166, 86], [168, 98], [150, 94], [132, 96], [140, 104], [162, 110], [150, 118], [128, 108], [110, 96], [84, 92], [58, 76], [30, 60], [10, 48]]), LAND); // North America
+  poly(P([[168, 110], [196, 106], [228, 116], [244, 132], [232, 150], [206, 168], [190, 188], [180, 168], [176, 140], [164, 122]]), LAND); // South America
+  poly(P([[282, 74], [296, 66], [290, 58], [302, 52], [312, 58], [326, 50], [318, 38], [330, 26], [346, 30], [352, 44], [366, 44], [378, 52], [360, 58], [344, 64], [340, 72], [326, 66], [322, 76], [312, 70], [300, 78], [286, 80]]), LAND); // Europe mainland
+  poly(P([[288, 42], [298, 36], [301, 46], [294, 54], [287, 50]]), LAND); // Britain
+  poly(P([[322, 62], [330, 62], [336, 74], [330, 78], [324, 70]]), LAND); // Italy
+  poly(P([[288, 78], [306, 72], [330, 74], [352, 80], [362, 92], [380, 104], [368, 118], [356, 128], [366, 142], [352, 162], [334, 166], [322, 148], [318, 124], [300, 116], [284, 106], [282, 90]]), LAND); // Africa
+  poly(P([[374, 132], [384, 130], [386, 148], [376, 152]]), LAND); // Madagascar
+  poly(P([[356, 76], [378, 74], [396, 84], [398, 94], [386, 106], [370, 104], [358, 90]]), LAND); // Arabia
+  poly(P([[352, 44], [366, 30], [420, 24], [500, 22], [580, 26], [598, 34], [570, 44], [560, 52], [520, 60], [506, 72], [492, 84], [478, 96], [470, 112], [462, 100], [448, 108], [434, 112], [424, 96], [408, 84], [392, 72], [372, 60], [356, 54]]), LAND); // Asia
+  poly(P([[410, 84], [446, 86], [430, 112], [418, 98]]), LAND); // India
+  poly(P([[452, 116], [478, 110], [482, 118], [456, 124]]), LAND); // Sumatra
+  disc(X(478), Y(118), 6, LAND); // Borneo
+  poly(P([[540, 124], [576, 122], [580, 132], [544, 134]]), LAND); // New Guinea
+  disc(X(530), Y(70), 4, LAND); // Japan
+  disc(X(542), Y(60), 3, LAND); // Hokkaido
+  poly(P([[488, 158], [500, 142], [520, 134], [544, 140], [558, 152], [554, 168], [538, 174], [516, 168], [496, 168]]), LAND); // Australia
+  disc(X(545), Y(178), 3, LAND); // Tasmania
+  disc(X(580), Y(184), 3, LAND); // New Zealand
   // Pins: story numbers from the grid below; the star is the lead story.
-  pin(X(58), Y(58), '17');
-  pin(X(118), Y(50), '18');
-  pin(X(82), Y(88), '23');
-  pin(X(168), Y(222), '24');
-  pin(X(272), Y(30), '16');
-  pin(X(262), Y(54), '13');
-  pin(X(292), Y(52), '12');
-  pin(X(330), Y(32), '10');
-  pin(X(322), Y(138), '25');
-  pin(X(378), Y(76), '7');
-  pin(X(402), Y(88), '6');
-  pin(X(428), Y(66), '1');
-  pin(X(520), Y(84), '3');
-  pin(X(548), Y(196), '4');
-  disc(X(418), Y(86), 11, GOLD);
-  drawText(X(418) - 5, Y(86) - 7, '*', 2, INK);
+  pin(X(103), Y(75), '17');
+  pin(X(177), Y(65), '18');
+  pin(X(135), Y(95), '23');
+  pin(X(202), Y(189), '24');
+  pin(X(300), Y(52), '16');
+  pin(X(293), Y(67), '13');
+  pin(X(333), Y(65), '12');
+  pin(X(350), Y(53), '10');
+  pin(X(353), Y(120), '25');
+  pin(X(358), Y(79), '7');
+  pin(X(378), Y(87), '6');
+  pin(X(410), Y(75), '1');
+  pin(X(502), Y(88), '3');
+  pin(X(542), Y(171), '4');
+  disc(X(402), Y(94), 11, GOLD);
+  drawText(X(402) - 5, Y(94) - 7, '*', 2, INK);
   drawText(x + 10, y + h - 14, 'THE DAY ON THE MAP - * = LEAD STORY', 1, INK);
+}
+
+// Four small drawn scenes in a strip: parade, quake, asteroid test, ballot.
+function drawScenes(y: number): void {
+  const labels = ['NY PARADE AT LAST', 'LA 5.0 QUAKE', 'ASTEROID TEST SCAR', 'TAIPEI + VICTORIA VOTE'];
+  const gx = 28, cw = 233, gap = 12, h = 52;
+  for (let i = 0; i < 4; i++) {
+    const x = gx + i * (cw + gap);
+    frame(x, y, cw, h, INK, 1);
+    if (i === 0) {
+      // Parade balloon: round balloon, strings, basket.
+      disc(x + 40, y + 18, 13, RED);
+      line(x + 32, y + 28, x + 46, y + 38, INK, 1);
+      line(x + 48, y + 28, x + 42, y + 38, INK, 1);
+      rect(x + 38, y + 38, 9, 6, GOLD);
+      disc(x + 66, y + 14, 8, BLUE);
+      disc(x + 84, y + 20, 6, GOLD);
+    } else if (i === 1) {
+      // Quake: two buildings, crack, shaking lines.
+      rect(x + 24, y + 14, 16, 30, FAINT);
+      rect(x + 46, y + 8, 14, 36, INK);
+      line(x + 52, y + 10, x + 49, y + 20, PAPER, 2);
+      line(x + 49, y + 20, x + 54, y + 30, PAPER, 2);
+      line(x + 14, y + 18, x + 8, y + 18, RED, 2);
+      line(x + 14, y + 26, x + 8, y + 26, RED, 2);
+      line(x + 66, y + 18, x + 72, y + 18, RED, 2);
+      line(x + 66, y + 26, x + 72, y + 26, RED, 2);
+    } else if (i === 2) {
+      // Rocket and asteroid.
+      poly([[x + 34, y + 6], [x + 42, y + 20], [x + 26, y + 20]], INK);
+      rect(x + 28, y + 20, 12, 14, FAINT);
+      poly([[x + 28, y + 34], [x + 22, y + 42], [x + 28, y + 42]], RED);
+      poly([[x + 40, y + 34], [x + 46, y + 42], [x + 40, y + 42]], RED);
+      poly([[x + 31, y + 42], [x + 37, y + 42], [x + 34, y + 48]], GOLD);
+      disc(x + 70, y + 20, 10, [150, 130, 100]);
+      disc(x + 67, y + 17, 3, [120, 102, 78]);
+      disc(x + 74, y + 24, 2, [120, 102, 78]);
+    } else {
+      // Ballot box with a paper going in.
+      rect(x + 24, y + 24, 34, 20, INK);
+      hline(x + 32, y + 29, 18, PAPER, 2);
+      rect(x + 36, y + 8, 12, 14, PAPER);
+      frame(x + 36, y + 8, 12, 14, INK, 1);
+      line(x + 66, y + 16, x + 74, y + 24, RED, 2);
+      line(x + 74, y + 24, x + 82, y + 12, RED, 2);
+    }
+    drawText(x + 96, y + 20, labels[i], 1, INK);
+  }
 }
 
 function drawLeadScene(x: number, y: number, w: number, h: number): void {
   rect(x, y, w, h, SEA);
   disc(x + w - 42, y + 20, 13, GOLD); // sun
   // Tanker: hull, containers, bridge.
-  const base = y + h - 26;
+  const base = y + h - 22;
   poly([[x + 30, base - 22], [x + 196, base - 22], [x + 184, base], [x + 44, base]], INK);
   rect(x + 52, base - 40, 34, 18, RED);
   rect(x + 90, base - 40, 34, 18, BLUE);
@@ -397,7 +455,7 @@ rect(28, 116, W - 56, 42, INK);
 drawText(44, 129, '36 STORIES', 2, WHITE);
 drawTextCentered(W / 2, 126, 'SATURDAY 28 NOVEMBER 2026', 3, WHITE);
 drawText(W - 44 - textWidth('11 REGIONS', 2), 129, '11 REGIONS', 2, WHITE);
-drawTextCentered(W / 2, 168, '36 DATED STORIES - 11 REGIONS - WORLD MAP - TIMELINE - DATE CHECK', 2, INK);
+drawTextCentered(W / 2, 168, '36 DATED STORIES - 11 REGIONS - MAP - 5 SCENES - TIMELINE - DATE CHECK', 2, INK);
 hline(28, 190, W - 56, INK, 2);
 
 // Map (left) and lead story (right).
@@ -409,14 +467,14 @@ frame(648, 202, 348, 272, INK, 2);
   drawTextBold(x, 216, LEAD.tag, 2, RED);
   let cy = 238;
   for (const ln of wrap(LEAD.head, 3, w)) { drawTextBold(x, cy, ln, 3, INK); cy += 23; }
-  drawLeadScene(x, cy + 4, w, 58);
-  cy += 70;
-  drawWrapped(x, cy, LEAD.body, 2, INK, w, 0);
+  drawLeadScene(x, cy + 4, w, 62);
+  cy += 74;
+  drawWrapped(x, cy, LEAD.body, 2, INK, w, 1);
 }
 
 // Story grid: 4 columns x 9 rows; the last cell is the date check.
 {
-  const gx = 28, gy = 490, cw = 233, ch = 51, gap = 12;
+  const gx = 28, gy = 482, cw = 233, ch = 48, gap = 12;
   for (let i = 0; i < STORIES.length; i++) {
     const col = i % 4, row = Math.floor(i / 4);
     tile(gx + col * (cw + gap), gy + row * ch, cw, i + 1, STORIES[i]);
@@ -427,12 +485,15 @@ frame(648, 202, 348, 272, INK, 2);
   drawWrapped(dx + 8, dy + 20, 'EVERY STORY HERE HAPPENED OR WAS FIRST REPORTED ON SAT 28 NOV 2026.', 1, INK, cw - 16, 1);
 }
 
+// Small drawn scenes strip.
+drawScenes(922);
+
 // Timeline footer.
-hline(28, 962, W - 56, INK, 2);
-drawText(28, 972, 'SATURDAY AROUND THE CLOCK (UTC):', 1, FAINT);
+hline(28, 982, W - 56, INK, 2);
+drawText(28, 986, 'SATURDAY AROUND THE CLOCK (UTC):', 1, FAINT);
 {
   const items = ['NIGHT - GULF SHIP DISABLED', 'MORNING - KUNAR BLAST', 'MIDDAY - TIRANA MARCHES', 'AFTERNOON - TAIPEI RESULT', 'EVENING - LA QUAKE + PARADE'];
-  const y = 990;
+  const y = 994;
   hline(60, y + 3, W - 120, FAINT, 1);
   for (let i = 0; i < items.length; i++) {
     const cx = 60 + Math.round((i * (W - 120)) / (items.length - 1));
