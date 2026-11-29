@@ -9,9 +9,9 @@ the Kunar school blast, 1,246 drones over Ukraine), a "day in numbers" strip,
 Entry for the make.fun bounty **"Sum up 28 November's world news in one image"**:
 https://make.fun/bounty/news-image-20261128
 
-![make.fun bounty](https://make.fun/badge/news-image-20261128.svg)
-![rank](https://make.fun/badge/news-image-20261128/Mochiku444/makefun-news-image-28/rank.svg)
-![reward](https://make.fun/badge/news-image-20261128/Mochiku444/makefun-news-image-28/reward.svg)
+[![make.fun · news-image-20261128](https://make.fun/badge/news-image-20261128.svg)](https://make.fun/bounty/news-image-20261128?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261128)
+[![rank](https://make.fun/badge/news-image-20261128/Mochiku444/makefun-news-image-28/rank.svg)](https://make.fun/bounty/news-image-20261128/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261128)
+[![reward](https://make.fun/badge/news-image-20261128/Mochiku444/makefun-news-image-28/reward.svg)](https://make.fun/bounty/news-image-20261128?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261128)
 
 Run it: `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts` — writes
 `out/entry.png` (1024x1024, deterministic: two runs are byte-identical).
